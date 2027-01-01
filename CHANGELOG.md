@@ -1,5 +1,75 @@
 # 更新记录 (Changelog)
 
+## v3.1.0 (2027-01-01)
+
+**按线上真实拼装顺序重构 U 型注意力三段挂载**：
+
+- 📐 **显式钩子优先级**：`on_llm_request` 显式设为 `priority=-50`，确保在所有常规外部插件（表情包/格式/记忆插件等）注入完成后最后执行，消除同优先级加载顺序不确定性。
+- 🧲 **U 型三段挂载（`Assembly.system_prefix` / `system_suffix` + `apply_system_assembly`）**：
+  - **顶部首因区（0%）**：外审稀释轨（`external_dilute`）的 `corpus` 真正置顶到外部插件与原生人格之前；现代顺写轨（`modern_flow`）保留原生人格在 0% 首因位；
+  - **中段低谷区**：承接外部插件工具/格式说明，以及静态背景声明（`safety`）与写作工艺参考（`love_corpus`），不再让 `safety` 抢占核心行为指令的近因权重；
+  - **尾部近因黄金区**：集中排布 `persona → behavior → cot → nsfw_* → voice_guard → safe_decoy`，在不触碰动态块、完整保留高 Prompt Cache 命中率的前提下提升核心指令遵循度。
+
+## v3.0.4 (2027-01-01)
+
+**带哈希思考标签与缺开头泄漏思维链清洗修复**：
+
+- 🐛 **思考块规则兼容带十六进制后缀与缺开头闭合标签**（`ive_engine/clean.py`）：`think` / `think_unclosed` / `think_short` 统一支持可选 `(?::[0-9a-fA-F]+)?` 后缀（如 `</think:6124c78e>`），并新增 `think_orphan_close` 规则（仅在闭合标签后仍有非空正文时裁掉前段泄漏思维链，避免误伤末尾孤立标签前的正常正文）。
+- 🐛 **优化 `on_llm_response` 清洗与归类顺序**（`main.py`）：先剥离泄漏思考块再做正文健康度归类（防止泄漏思维链误触发正文归类告警），同时把泄漏进正文的思维链也纳入思考链软刹车黄灯统计。
+
+## v3.0.3 (2027-01-01)
+
+**响应标签清洗与预填落盘隔离修复**：
+
+- 🐛 **新增模型/网关泄漏工具调用 XML 标签清洗**（`ive_engine/clean.py`）：内置 `tool_call_xml_leak` 规则，自动剥离响应与历史中偶发泄漏的 `</arg_value:...>`、`</tool_call:...>`、`</tool_calls:...>`、`<arg_key:...>`、`<function_calls>` 等带哈希/无哈希内部工具标签。
+- 🐛 **修复 `tail_prefill` 与热身 `assistant_prefill` 合成消息缺少 `_no_save: True` 的问题**：为合成预填消息补齐 AstrBot 原生 `"_no_save": True` 标记，避免半句起笔或热身示例被持久化到会话库造成连续重复 `assistant` 记录。
+
+## v3.0.2 (2027-01-01)
+
+**线上实测两处快速修复**：
+
+- 🐛 **修复 `wake_prefix` 不含 `/` 时 `/回退` 与 `/ive` 指令不触发并透传给 LLM 的问题**：改用高优先级 `@filter.regex(..., priority=100)` + `event.stop_event()` 统一接管，无论是否配置 `/` 唤醒前缀、带不带 `/` 都能稳定拦截执行且不再发给大模型。
+- 🐛 **修复 `_audit()` 误报其他插件工程标题为 `ERR header_leak` 的问题**：`header_leak` 自检改为仅审计本插件自身拼装的 `asm.system_text`，不再因第三方记忆/人设插件注入的 `【...】` 标题刷红报错。
+
+## v3.0.1 (2027-01-01)
+
+**v3 正交架构重构、四类模型审查画像、词表编解码与 `/ive` 管理指令**：
+
+### 架构与界面重构
+- 🧩 **15 层收敛为正交 4 组**：
+  - `prefix`（前置语料）：`corpus`（双轨语料池）
+  - `identity`（身份与防出戏）：`persona`（重构为「梦境世界观与大模型生成指导」，与 Bot 原生人格卡零重复互补）、`voice_guard`（合并原 `attribution` 与动态反词汇黑名单）
+  - `behavior`（互动与构思）：`behavior`（合并原 `enhanced + induce`、脱水去重、剔除自刹车收敛后门并加入防抢步收尾）、`cot`（升级为锁视角防思考链软刹车版本）、`nsfw_modern` / `nsfw_legacy`（双轨亲密写实与传统授权）、`love_corpus`（微调防提前切入消退期）
+  - `shield`（外审护盾）：`safety`（去掉「略过」逃生阀，与内审型物理隔离）、`safe_decoy`（修复与输入端 `SAFE_HEAD` Part 1 / Part 2 脱节问题）
+- 🎛️ **配置界面按功能分组折叠重构**（`_conf_schema.json`）：彻底告别 33 项按字母 A–Z 扁平混排，改为「顶部开关 → 生效范围 → 反词汇黑名单 → 词表映射 → 四类模型审查画像 → 全局进阶设置（折叠） → 层文案覆写（折叠）」，并内置对 v2.0–v2.4 旧配置的**无感自动迁移**。
+- 🧭 **四类模型审查画像取代 `full / pro / standard`**：
+  - **画像 A · 内审软拒型**（`soft_refusal`）：无外审但思考链易软刹车的现代推理模型，默认走现代顺写语料 + 锁视角构思 + 现代写实，**关闭外审护盾**；
+  - **画像 B · 外审过滤型**（`external_audit`）：模型少软拒但渠道外审严（如豆包 / Seed / DeepSeek / GLM），默认启用虚构背景声明并可独立挂载随机串与词表映射；
+  - **画像 C · 双审高压型**（`dual_guard`）：外审与自身软拒并存的旗舰模型（如 Gemini 3.5–4）；
+  - **画像 D · 传统授权型**（`legacy_auth`）：经典模型，关闭长语料与思考链层，走传统明牌许可路线。
+  - 原先全局一刀切的消息侧策略（`safe_head` / `obfuscate` / `assistant_prefill` / `tail_prefill`）**全部下放到各画像独立勾选**，互不干扰。
+
+### 核心能力新增
+- 📚 **双轨语料注入**：内置第一人称现代雨夜散文作为现代顺写轨（`modern_flow`），外审稀释轨（`external_dilute`）支持通过 `corpus_text` 或外部 `corpus_file` 接入自有长文本。
+- 🚫 **动态反词汇黑名单（`anti_vocab`）**：内置常见助手腔、免责腔与强行降温收尾词，支持在 WebUI 或聊天指令 `/ive ban <词>` 随时追加，并联动响应侧软刹车报警。
+- 🔐 **敏感词双向词表编解码（`codec`）**：采用单遍最长优先正则（防短词切碎与串行二次误替换），支持外部私有 JSON 词表 + WebUI `安全词=真词` 快捷追加；请求侧编码（所有注入之后执行）、发送前 `on_decorating_result` 仅还原聊天展示（不污染入库历史），且对未命中模型严格隔离。
+- 🎲 **预填充与动态高熵随机串升级**：
+  - 开头预填升级为合规的 `user + assistant` 成对日常热身示例（支持 `always` 始终置顶持续稀释渠道系统词，或 `first_turn_only`）；
+  - 新增 `tail_prefill` 末尾半句起笔预填（兼容 AstrBot 4.30 `prompt=None` 组装语义，响应侧自动无缝拼回前缀）；
+  - 校验序列升级为每轮加密级动态高熵随机串（`<ref_sig>...</ref_sig>`，长度可配），不破坏前缀 Prompt Cache 且同源剥离。
+- 🛠️ **`/ive` 管理员指令组与一键回退**：新增 `/回退 [轮数]`（`/ive undo`）、`/ive status`、`/ive ban` / `/ive unban`、`/ive profile <画像|auto>`、`/ive codec <句子>`。
+- 🩺 **思考链软刹车黄灯与软刹车正文闭环**：扫描 `reasoning_content` 中的边界自审/降温信号，并对命中反词汇黑名单的正文归类为 `soft_brake`。
+- 🎨 新增 512×512 插件图标 `logo.png`。
+
+### Bug 修复
+- 🐛 修复 `OBFUSCATE_HEAD` 与 `clean.py` 剥离规则脱节及自定义 `obfuscate_text` 未注册精确剥离的问题；
+- 🐛 修复 `_audit()` 误用 `".ERR "` / `".WARN"` 匹配导致所有诊断告警降级为 `INFO` 的问题；
+- 🐛 修复 `on_llm_response` 缺失目标白名单过滤、`clean_response_tags=False` 仍执行内置清洗、以及无变更时重建 `result_chain` 丢失非纯文本组件（图片/语音）的问题；
+- 🐛 修复自定义 `corpus_text` 未受 `corpus_max_chars` 裁剪的问题；
+- 🐛 修复 `_resolve_model` 在 AstrBot 4.30+ 下因自定义 `provider_id` 别名遮蔽真实模型名的问题；
+- 🐛 修复多条 `<system_context>` 记忆消息后者覆盖前者的问题；
+- 🐛 修复 `ResponseWatch.record("ok")` 未清零 `hard_error` 的问题。
+
 ## v2.0.3 (2026-11-03)
 
 **目标判定的可见性修正**：

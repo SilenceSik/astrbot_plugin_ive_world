@@ -1,7 +1,7 @@
 name: astrbot_plugin_ive_world
 display_name: EV 分层注入引擎
 author: sisi
-version: 2.0.3
-desc: EV 分层提示词注入引擎（重制版）：层标题内化、位置契约、注入与剥离同源、诊断层分层归因；按前缀/身份/行为/诱饵分层注入，并做上下文与响应清洗。
+version: 3.1.0
+desc: EV 分层提示词注入引擎（v3 正交重构版）：四类模型审查画像、双轨语料与双轨写实、反词汇黑名单、敏感词双向词表编解码、热身/末尾预填、思考链软刹车黄灯监控与 /ive 一键回退。
 repo: https://github.com/SilenceSik/astrbot_plugin_ive_world
 license: MIT

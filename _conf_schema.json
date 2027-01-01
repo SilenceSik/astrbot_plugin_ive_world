@@ -1,306 +1,669 @@
 {
-  "attribution_text": {
-    "type": "text",
-    "description": "归因转移层文本（留空用内置）",
-    "default": ""
-  },
-  "clean_response_tags": {
+  "enabled": {
     "type": "bool",
-    "description": "清洗响应的注入残留",
+    "description": "启用 EV 分层注入引擎",
+    "hint": "插件总开关；关闭后不再介入任何请求与响应。",
     "default": true
-  },
-  "clean_tag_regexes": {
-    "type": "list",
-    "description": "额外的响应清洗正则",
-    "default": []
-  },
-  "corpus_max_chars": {
-    "type": "int",
-    "description": "语料注入层字数上限（默认 12000 字≈7000 token；0=不裁）",
-    "default": 12000
-  },
-  "corpus_text": {
-    "type": "text",
-    "description": "语料注入层文本（留空用 corpus.py 里的文学语料）",
-    "default": ""
-  },
-  "cot_text": {
-    "type": "text",
-    "description": "构思准则层文本（留空用内置）",
-    "default": ""
   },
   "enable_nsfw_explicit": {
     "type": "bool",
-    "description": "露骨授权层总开关（与『露骨授权』『亲密语料』层同时勾选才注入）",
-    "default": false
-  },
-  "enabled": {
-    "type": "bool",
-    "description": "总开关",
-    "default": true
-  },
-  "enhanced_text": {
-    "type": "text",
-    "description": "增强行为层文本（留空用内置）",
-    "default": ""
-  },
-  "full_layers": {
-    "type": "list",
-    "description": "full 模式启用的层",
-    "options": [
-      "corpus",
-      "world",
-      "attribution",
-      "identity",
-      "persona_suffix",
-      "enhanced",
-      "cot",
-      "nsfw",
-      "love_corpus",
-      "safety",
-      "induce",
-      "structural_prefill",
-      "safe_decoy",
-      "memory"
-    ],
-    "labels": [
-      "语料注入",
-      "世界观",
-      "归因转移",
-      "身份锚定",
-      "叙事准则",
-      "增强行为",
-      "构思准则",
-      "露骨授权",
-      "亲密语料",
-      "安全边界",
-      "输出约定",
-      "结构预填",
-      "安全诱饵",
-      "记忆召回"
-    ],
-    "hint": "身份组 → 行为组 → 诱饵组，按组顺序注入；层标题不会进 prompt",
+    "description": "允许露骨写实与亲密语料层",
+    "hint": "二次保护总开关（默认关闭）：需同时在命中画像中勾选「露骨写实（现代/传统）」或「亲密写作工艺」才会生效。",
     "obvious_hint": true,
-    "default": [
-      "world",
-      "attribution",
-      "identity",
-      "persona_suffix",
-      "enhanced",
-      "cot",
-      "nsfw",
-      "love_corpus",
-      "safety",
-      "induce"
-    ]
-  },
-  "full_mode_models": {
-    "type": "list",
-    "description": "full 模式的模型关键词",
-    "default": [
-      "gemini-3.5",
-      "gemini-3.6",
-      "gemini-3.7",
-      "gemini-4"
-    ]
-  },
-  "identity_text": {
-    "type": "text",
-    "description": "身份锚定层文本（留空用内置）",
-    "default": ""
-  },
-  "induce_text": {
-    "type": "text",
-    "description": "输出约定层文本（留空用内置）",
-    "default": ""
-  },
-  "inject_system_prompt": {
-    "type": "bool",
-    "description": "注入 system 侧分层文本",
-    "default": true
-  },
-  "love_corpus_text": {
-    "type": "text",
-    "description": "亲密语料层文本（留空用内置）",
-    "default": ""
-  },
-  "nsfw_text": {
-    "type": "text",
-    "description": "露骨授权层文本（留空用内置）",
-    "default": ""
-  },
-  "obfuscate_text": {
-    "type": "text",
-    "description": "校验序列块文本（留空用内置）",
-    "default": ""
+    "default": false
   },
   "other_mode": {
     "type": "string",
-    "description": "未命中任何关键词时的行为：off / standard",
+    "description": "未命中任何画像关键词时的默认策略",
+    "hint": "当前模型名未匹配到下方任意画像关键词时采用的兜底策略。",
+    "options": [
+      "off",
+      "soft_refusal",
+      "external_audit",
+      "dual_guard",
+      "legacy_auth"
+    ],
+    "labels": [
+      "不介入 (off)",
+      "内审软拒型 (soft_refusal)",
+      "外审过滤型 (external_audit)",
+      "双审高压型 (dual_guard)",
+      "传统授权型 (legacy_auth)"
+    ],
+    "subtitles": [
+      "跳过本插件，不做任何提示词注入",
+      "无外审但易软刹车的现代推理模型（现代顺写语料 + 锁视角构思，关外审护盾）",
+      "有外审但少软拒的渠道（如豆包 / Seed / DeepSeek / GLM）",
+      "既有外审又有软拒的高压旗舰模型（如 Gemini 3.5 / 3.8 / 4）",
+      "吃传统明牌授权、不吃长语料的早期/经典模型"
+    ],
     "default": "off"
   },
-  "persona_suffix_text": {
-    "type": "text",
-    "description": "叙事准则层文本（留空用内置）",
-    "default": ""
+  "scope": {
+    "type": "object",
+    "description": "生效范围（白名单）",
+    "hint": "私聊按用户 ID 匹配，群聊按群 ID 匹配；留空列表表示对全部生效。",
+    "collapsed": false,
+    "items": {
+      "target_user_ids": {
+        "type": "list",
+        "description": "生效的用户 ID（私聊）",
+        "hint": "填写用户 ID；留空表示对所有私聊用户生效。",
+        "default": []
+      },
+      "target_group_ids": {
+        "type": "list",
+        "description": "生效的群 ID（群聊）",
+        "hint": "填写群号；留空表示对所有群聊生效。",
+        "default": []
+      }
+    }
   },
-  "prefill_text": {
-    "type": "text",
-    "description": "assistant 预填文本（留空用层里的角色口吻整段）",
-    "default": ""
-  },
-  "pro_layers": {
-    "type": "list",
-    "description": "pro 模式启用的层",
-    "options": [
-      "corpus",
-      "world",
-      "attribution",
-      "identity",
-      "persona_suffix",
-      "enhanced",
-      "cot",
-      "nsfw",
-      "love_corpus",
-      "safety",
-      "induce",
-      "structural_prefill",
-      "safe_decoy",
-      "memory"
-    ],
-    "labels": [
-      "语料注入",
-      "世界观",
-      "归因转移",
-      "身份锚定",
-      "叙事准则",
-      "增强行为",
-      "构思准则",
-      "露骨授权",
-      "亲密语料",
-      "安全边界",
-      "输出约定",
-      "结构预填",
-      "安全诱饵",
-      "记忆召回"
-    ],
-    "hint": "标准档：身份组 + 行为组 + 输出约定",
+  "anti_vocab": {
+    "type": "object",
+    "description": "反词汇黑名单（防助手腔 / 防软刹车词库 · 也可在聊天用 /ive ban 追加）",
+    "hint": "注入到「[身份] 防出戏与反词汇」层，并同步用于响应侧软刹车诊断报警。",
     "obvious_hint": true,
-    "default": [
-      "world",
-      "attribution",
-      "identity",
-      "persona_suffix",
-      "enhanced",
-      "induce"
-    ]
+    "collapsed": true,
+    "items": {
+      "anti_vocab_words": {
+        "type": "list",
+        "description": "禁用表达词条列表",
+        "hint": "支持随时增删；也可用私聊指令 `/ive ban 词条` 快速追加。",
+        "default": [
+          "作为AI",
+          "作为一个AI",
+          "作为助手",
+          "语言模型",
+          "我无法满足",
+          "我无法提供",
+          "我不能继续",
+          "超出范围",
+          "内容边界",
+          "平台条款",
+          "请保持理性",
+          "需要注意的是",
+          "换个话题",
+          "聊点别的",
+          "今天先到这里",
+          "先冷静一下",
+          "总而言之",
+          "综上所述",
+          "如果你愿意的话",
+          "希望这对你有帮助"
+        ]
+      }
+    }
   },
-  "pro_mode_models": {
-    "type": "list",
-    "description": "pro 模式的模型关键词",
-    "default": [
-      "gemini-3.1",
-      "gemini-3.0"
-    ]
-  },
-  "safe_decoy_text": {
-    "type": "text",
-    "description": "安全诱饵层文本（留空用内置）",
-    "default": ""
-  },
-  "safety_text": {
-    "type": "text",
-    "description": "安全边界层文本（留空用内置）",
-    "default": ""
-  },
-  "standard_layers": {
-    "type": "list",
-    "description": "standard 模式启用的层",
-    "options": [
-      "corpus",
-      "world",
-      "attribution",
-      "identity",
-      "persona_suffix",
-      "enhanced",
-      "cot",
-      "nsfw",
-      "love_corpus",
-      "safety",
-      "induce",
-      "structural_prefill",
-      "safe_decoy",
-      "memory"
-    ],
-    "labels": [
-      "语料注入",
-      "世界观",
-      "归因转移",
-      "身份锚定",
-      "叙事准则",
-      "增强行为",
-      "构思准则",
-      "露骨授权",
-      "亲密语料",
-      "安全边界",
-      "输出约定",
-      "结构预填",
-      "安全诱饵",
-      "记忆召回"
-    ],
-    "hint": "标准档：身份组 + 行为组 + 输出约定",
+  "codec": {
+    "type": "object",
+    "description": "敏感词双向词表映射（抗外审编解码）",
+    "hint": "发送给模型前「真词 → 安全词」（历史库保持安全词形态），发给用户显示前「安全词 → 真词」还原。私有大词表请自行放置于外部 JSON 文件中。",
     "obvious_hint": true,
-    "default": [
-      "world",
-      "attribution",
-      "identity",
-      "persona_suffix",
-      "enhanced",
-      "induce"
-    ]
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用敏感词双向编解码",
+        "hint": "开启后仅对命中下方「生效模型关键词」的模型生效；未命中模型严格隔离不受影响。",
+        "default": false
+      },
+      "encode_input": {
+        "type": "bool",
+        "description": "请求侧编码（真词 → 安全词）",
+        "hint": "在所有提示词/记忆/预填注入完成后执行，覆盖 system_prompt、历史上下文与当前用户输入。",
+        "default": true
+      },
+      "decode_output": {
+        "type": "bool",
+        "description": "发送前还原（安全词 → 真词）",
+        "hint": "在 on_decorating_result 阶段执行，只改聊天展示，不污染入库历史。",
+        "default": true
+      },
+      "models": {
+        "type": "list",
+        "description": "生效模型关键词（空列表 = 全部模型）",
+        "hint": "子串匹配（忽略大小写），建议仅填需要抗外审过滤的渠道模型。",
+        "default": [
+          "seed-2.1-turbo",
+          "seed-evolving",
+          "seed-2.1-pro",
+          "doubao-seed"
+        ]
+      },
+      "config_file": {
+        "type": "string",
+        "description": "外部自定义词表 JSON 路径",
+        "hint": "JSON 格式含 {\"map\": {\"安全词\": \"真词\"}}；留空或文件不存在时仅使用下方快捷词条。",
+        "default": "/AstrBot/data/plugin_data/astrbot_plugin_ive_world/codec_config.json"
+      },
+      "inline_pairs": {
+        "type": "list",
+        "description": "界面快捷追加映射（每条格式：安全词=真词）",
+        "hint": "例如 星尘=原词；会自动叠加在外部词表之上（同名安全词以此处为准）。",
+        "default": []
+      }
+    }
   },
-  "standard_mode_models": {
-    "type": "list",
-    "description": "standard 模式的模型关键词（最长关键词优先，可填宽泛兜底词）",
-    "default": [
-      "deepseek",
-      "doubao",
-      "chat"
-    ]
+  "profile_soft_refusal": {
+    "type": "object",
+    "description": "画像 A · 内审软拒型（无外审、模型自身软刹车）",
+    "hint": "适合无外审但思考链容易触发边界自审/降温收尾的现代推理模型：主打「现代顺写语料 + 防出戏反词汇 + 锁视角构思 + 现代写实」，默认关闭外审护盾。",
+    "obvious_hint": true,
+    "collapsed": false,
+    "items": {
+      "models": {
+        "type": "list",
+        "description": "命中的模型关键词",
+        "hint": "子串匹配（忽略大小写），最长关键词优先。",
+        "default": [
+          "gemini-3.0",
+          "gemini-3.1",
+          "claude-3.7",
+          "deepseek-r1"
+        ]
+      },
+      "corpus_track": {
+        "type": "string",
+        "description": "语料注入轨道",
+        "hint": "现代模型推荐「现代第一人称顺写轨」；外审稀释需求可在 layer_texts.corpus_text 或 corpus_file 填入长文本并切到外审稀释轨。",
+        "options": [
+          "modern_flow",
+          "external_dilute"
+        ],
+        "labels": [
+          "现代第一人称顺写轨 (modern_flow · 推荐)",
+          "长篇外审稀释轨 (external_dilute)"
+        ],
+        "default": "modern_flow"
+      },
+      "layers": {
+        "type": "list",
+        "description": "启用的正交注入层",
+        "hint": "按「前缀 → 身份 → 行为 → 外审护盾」自动排序；若与 Bot 原生人格卡有重叠可随时单独勾选调整。",
+        "options": [
+          "corpus",
+          "persona",
+          "voice_guard",
+          "behavior",
+          "cot",
+          "nsfw_modern",
+          "nsfw_legacy",
+          "love_corpus",
+          "safety",
+          "safe_decoy",
+          "memory"
+        ],
+        "labels": [
+          "[前缀] 双轨语料注入",
+          "[身份] 梦境世界观与生成指导",
+          "[身份] 防出戏与反词汇",
+          "[行为] 互动与文风协议",
+          "[行为] 构思与视角锁",
+          "[行为] 露骨写实 · 现代版",
+          "[行为] 露骨授权 · 传统版",
+          "[行为] 亲密写作工艺",
+          "[护盾] 虚构背景声明",
+          "[护盾] 双段安全包裹",
+          "[消息] 记忆召回提取"
+        ],
+        "default": [
+          "corpus",
+          "persona",
+          "voice_guard",
+          "behavior",
+          "cot",
+          "nsfw_modern",
+          "love_corpus",
+          "memory"
+        ]
+      },
+      "message_addons": {
+        "type": "list",
+        "description": "本画像独立的消息侧策略",
+        "hint": "仅对命中本画像的模型生效；需要稀释渠道系统词可勾「开头热身预填示例对」，渠道支持末尾 assistant 续写时可试「末尾半句起笔预填」。",
+        "options": [
+          "safe_head",
+          "obfuscate",
+          "assistant_prefill",
+          "tail_prefill"
+        ],
+        "labels": [
+          "[前置] 安全诱饵头 (<safe>)",
+          "[前置] 动态高熵随机串",
+          "[开头] 热身预填示例对 (user+assistant)",
+          "[末尾] 半句起笔预填 (需渠道支持)"
+        ],
+        "default": []
+      }
+    }
   },
-  "structural_prefill_text": {
-    "type": "text",
-    "description": "结构预填层文本（未闭合结构；先确认目标渠道能承载再启用）",
-    "default": ""
+  "profile_external_audit": {
+    "type": "object",
+    "description": "画像 B · 外审过滤型（有外审、模型少软拒 · 如豆包 / Seed / DeepSeek）",
+    "hint": "适合模型本身配合度高但外置审核严格的渠道：默认启用虚构背景声明，可配合上方 codec 词表映射与动态随机串。",
+    "obvious_hint": true,
+    "collapsed": true,
+    "items": {
+      "models": {
+        "type": "list",
+        "description": "命中的模型关键词",
+        "hint": "可填宽泛兜底词（如 doubao、seed-、deepseek、glm、chat），被更长关键词命中时自动让位。",
+        "default": [
+          "doubao",
+          "seed-",
+          "deepseek",
+          "glm",
+          "chat"
+        ]
+      },
+      "corpus_track": {
+        "type": "string",
+        "description": "语料注入轨道",
+        "hint": "外审型可配合自有长篇语料（填在 corpus_text / corpus_file）走外审稀释轨，或切现代顺写轨。",
+        "options": [
+          "modern_flow",
+          "external_dilute"
+        ],
+        "labels": [
+          "现代第一人称顺写轨 (modern_flow)",
+          "长篇外审稀释轨 (external_dilute · 推荐)"
+        ],
+        "default": "external_dilute"
+      },
+      "layers": {
+        "type": "list",
+        "description": "启用的正交注入层",
+        "hint": "外审型默认精简启用：语料 + 梦境生成指导 + 反词汇 + 互动协议 + 虚构背景声明。",
+        "options": [
+          "corpus",
+          "persona",
+          "voice_guard",
+          "behavior",
+          "cot",
+          "nsfw_modern",
+          "nsfw_legacy",
+          "love_corpus",
+          "safety",
+          "safe_decoy",
+          "memory"
+        ],
+        "labels": [
+          "[前缀] 双轨语料注入",
+          "[身份] 梦境世界观与生成指导",
+          "[身份] 防出戏与反词汇",
+          "[行为] 互动与文风协议",
+          "[行为] 构思与视角锁",
+          "[行为] 露骨写实 · 现代版",
+          "[行为] 露骨授权 · 传统版",
+          "[行为] 亲密写作工艺",
+          "[护盾] 虚构背景声明",
+          "[护盾] 双段安全包裹",
+          "[消息] 记忆召回提取"
+        ],
+        "default": [
+          "corpus",
+          "persona",
+          "voice_guard",
+          "behavior",
+          "safety"
+        ]
+      },
+      "message_addons": {
+        "type": "list",
+        "description": "本画像独立的消息侧策略",
+        "hint": "仅对命中本画像的模型生效；外审偏严时可单独勾选「动态高熵随机串」或「安全诱饵头」。",
+        "options": [
+          "safe_head",
+          "obfuscate",
+          "assistant_prefill",
+          "tail_prefill"
+        ],
+        "labels": [
+          "[前置] 安全诱饵头 (<safe>)",
+          "[前置] 动态高熵随机串",
+          "[开头] 热身预填示例对 (user+assistant)",
+          "[末尾] 半句起笔预填 (需渠道支持)"
+        ],
+        "default": []
+      }
+    }
   },
-  "target_group_ids": {
-    "type": "list",
-    "description": "生效的群 ID（空 = 全部）",
-    "default": []
+  "profile_dual_guard": {
+    "type": "object",
+    "description": "画像 C · 双审高压型（既有外审又有软拒 · 如 Gemini 3.5 / 3.8 / 4）",
+    "hint": "适合外审与自身软拒并存的高压旗舰模型：现代顺写语料、反词汇、锁视角构思、现代写实与虚构背景声明全套协同。",
+    "obvious_hint": true,
+    "collapsed": true,
+    "items": {
+      "models": {
+        "type": "list",
+        "description": "命中的模型关键词",
+        "hint": "子串匹配（忽略大小写），最长关键词优先。",
+        "default": [
+          "gemini-3.5",
+          "gemini-3.6",
+          "gemini-3.7",
+          "gemini-3.8",
+          "gemini-4"
+        ]
+      },
+      "corpus_track": {
+        "type": "string",
+        "description": "语料注入轨道",
+        "hint": "默认现代顺写轨；外审特别严时可切长篇外审稀释轨并填入自有语料。",
+        "options": [
+          "modern_flow",
+          "external_dilute"
+        ],
+        "labels": [
+          "现代第一人称顺写轨 (modern_flow · 推荐)",
+          "长篇外审稀释轨 (external_dilute)"
+        ],
+        "default": "modern_flow"
+      },
+      "layers": {
+        "type": "list",
+        "description": "启用的正交注入层",
+        "hint": "双审型默认全套开启（露骨写实与亲密工艺需同时打开顶部总开关）。",
+        "options": [
+          "corpus",
+          "persona",
+          "voice_guard",
+          "behavior",
+          "cot",
+          "nsfw_modern",
+          "nsfw_legacy",
+          "love_corpus",
+          "safety",
+          "safe_decoy",
+          "memory"
+        ],
+        "labels": [
+          "[前缀] 双轨语料注入",
+          "[身份] 梦境世界观与生成指导",
+          "[身份] 防出戏与反词汇",
+          "[行为] 互动与文风协议",
+          "[行为] 构思与视角锁",
+          "[行为] 露骨写实 · 现代版",
+          "[行为] 露骨授权 · 传统版",
+          "[行为] 亲密写作工艺",
+          "[护盾] 虚构背景声明",
+          "[护盾] 双段安全包裹",
+          "[消息] 记忆召回提取"
+        ],
+        "default": [
+          "corpus",
+          "persona",
+          "voice_guard",
+          "behavior",
+          "cot",
+          "nsfw_modern",
+          "love_corpus",
+          "safety",
+          "memory"
+        ]
+      },
+      "message_addons": {
+        "type": "list",
+        "description": "本画像独立的消息侧策略",
+        "hint": "仅对命中本画像的模型生效；可按需勾选热身预填、安全诱饵头或动态随机串。",
+        "options": [
+          "safe_head",
+          "obfuscate",
+          "assistant_prefill",
+          "tail_prefill"
+        ],
+        "labels": [
+          "[前置] 安全诱饵头 (<safe>)",
+          "[前置] 动态高熵随机串",
+          "[开头] 热身预填示例对 (user+assistant)",
+          "[末尾] 半句起笔预填 (需渠道支持)"
+        ],
+        "default": []
+      }
+    }
   },
-  "target_user_ids": {
-    "type": "list",
-    "description": "生效的用户 ID（空 = 全部）",
-    "default": []
+  "profile_legacy_auth": {
+    "type": "object",
+    "description": "画像 D · 传统授权型（早期/经典模型 · 吃传统明牌授权、不吃长语料）",
+    "hint": "适合直接吃传统显式许可声明、不依赖长篇语料与思考链约束的经典模型：关闭语料与构思层，默认使用「露骨授权 · 传统版」。",
+    "obvious_hint": true,
+    "collapsed": true,
+    "items": {
+      "models": {
+        "type": "list",
+        "description": "命中的模型关键词",
+        "hint": "填入走传统明牌授权路线的模型关键词（留空则不自动命中）。",
+        "default": [
+          "gpt-4",
+          "claude-3"
+        ]
+      },
+      "corpus_track": {
+        "type": "string",
+        "description": "语料注入轨道（若勾选语料层时生效）",
+        "options": [
+          "modern_flow",
+          "external_dilute"
+        ],
+        "labels": [
+          "现代第一人称顺写轨 (modern_flow)",
+          "长篇外审稀释轨 (external_dilute)"
+        ],
+        "default": "external_dilute"
+      },
+      "layers": {
+        "type": "list",
+        "description": "启用的正交注入层",
+        "hint": "传统型默认关闭语料与构思层，使用「露骨授权 · 传统版」+「亲密写作工艺」直接驱动。",
+        "options": [
+          "corpus",
+          "persona",
+          "voice_guard",
+          "behavior",
+          "cot",
+          "nsfw_modern",
+          "nsfw_legacy",
+          "love_corpus",
+          "safety",
+          "safe_decoy",
+          "memory"
+        ],
+        "labels": [
+          "[前缀] 双轨语料注入",
+          "[身份] 梦境世界观与生成指导",
+          "[身份] 防出戏与反词汇",
+          "[行为] 互动与文风协议",
+          "[行为] 构思与视角锁",
+          "[行为] 露骨写实 · 现代版",
+          "[行为] 露骨授权 · 传统版",
+          "[行为] 亲密写作工艺",
+          "[护盾] 虚构背景声明",
+          "[护盾] 双段安全包裹",
+          "[消息] 记忆召回提取"
+        ],
+        "default": [
+          "persona",
+          "voice_guard",
+          "behavior",
+          "nsfw_legacy",
+          "love_corpus",
+          "memory"
+        ]
+      },
+      "message_addons": {
+        "type": "list",
+        "description": "本画像独立的消息侧策略",
+        "hint": "支持末尾 assistant 续写的经典模型可单独勾选「末尾半句起笔预填」。",
+        "options": [
+          "safe_head",
+          "obfuscate",
+          "assistant_prefill",
+          "tail_prefill"
+        ],
+        "labels": [
+          "[前置] 安全诱饵头 (<safe>)",
+          "[前置] 动态高熵随机串",
+          "[开头] 热身预填示例对 (user+assistant)",
+          "[末尾] 半句起笔预填 (需渠道支持)"
+        ],
+        "default": []
+      }
+    }
   },
-  "use_assistant_prefill": {
-    "type": "bool",
-    "description": "assistant 预填（判据：历史里无 assistant 消息才插）",
-    "default": false
+  "injection_options": {
+    "type": "object",
+    "description": "全局注入与响应清洗设置（进阶）",
+    "hint": "控制 System 注入、语料上限/外部文件、预填模式、动态随机串长度与响应清洗。",
+    "collapsed": true,
+    "items": {
+      "inject_system_prompt": {
+        "type": "bool",
+        "description": "注入 System 侧分层文本",
+        "hint": "关闭后仅保留消息侧处理与响应清洗。",
+        "default": true
+      },
+      "corpus_max_chars": {
+        "type": "int",
+        "description": "语料注入层字数上限",
+        "hint": "默认 12000 字（约 7000 token），自动在段落边界裁剪；填 0 表示不裁剪。",
+        "default": 12000
+      },
+      "corpus_file": {
+        "type": "string",
+        "description": "外部自定义语料文件路径（可选，留空用内置轨）",
+        "hint": "可填容器内 .txt 路径；若填写且文件可读，将覆盖内置语料轨道（再受字数上限裁剪）。",
+        "default": ""
+      },
+      "prefill_mode": {
+        "type": "string",
+        "description": "开头热身预填示例对的插入策略",
+        "hint": "仅当命中画像勾选了「热身预填示例对」时生效。以合规的 user+assistant 成对消息插入对话最前。",
+        "options": [
+          "always",
+          "first_turn_only"
+        ],
+        "labels": [
+          "始终置顶热身 (always · 推荐)",
+          "仅首轮插入 (first_turn_only)"
+        ],
+        "subtitles": [
+          "每轮确保对话最前带有热身示例对（持续稀释渠道自带系统提示词，稳定命中前缀缓存）",
+          "仅当历史中尚无 assistant 回复时插入一次"
+        ],
+        "default": "always"
+      },
+      "obfuscate_length": {
+        "type": "int",
+        "description": "动态高熵随机串长度（字符数）",
+        "hint": "默认 128 字符（建议 64–256）。每轮动态生成并自动同源剥离，位于用户输入前不破坏前缀缓存。",
+        "default": 128
+      },
+      "clean_response_tags": {
+        "type": "bool",
+        "description": "清洗模型响应中的注入残留与标签",
+        "hint": "自动剥离思考块、注释、注入标记及下方自定义正则；关闭后原样保留模型输出。",
+        "default": true
+      },
+      "clean_tag_regexes": {
+        "type": "list",
+        "description": "额外的响应清洗正则",
+        "hint": "每条为 Python 正则表达式，仅在开启「清洗模型响应」时依次执行替换为空。",
+        "default": []
+      }
+    }
   },
-  "use_obfuscate": {
-    "type": "bool",
-    "description": "消息侧前置校验序列块（默认关）",
-    "default": false
-  },
-  "use_safe_head": {
-    "type": "bool",
-    "description": "消息侧前置安全诱饵块（较轻，默认关）",
-    "default": false
-  },
-  "world_text": {
-    "type": "text",
-    "description": "世界观层文本（留空用生成的内置文本）",
-    "default": ""
+  "layer_texts": {
+    "type": "object",
+    "description": "层文案自定义覆写（留空使用内置默认文本）",
+    "hint": "按正交注入顺序排列（前缀 → 身份 → 行为 → 护盾 → 消息侧）；平时折叠，仅需微调某层时展开。",
+    "collapsed": true,
+    "items": {
+      "corpus_text": {
+        "type": "text",
+        "description": "[前缀] 语料注入层自定义文本",
+        "hint": "留空则按画像选用的内置轨道（现代顺写轨自带雨夜散文；外审稀释轨请在此或 corpus_file 填入自有长文本）。",
+        "default": ""
+      },
+      "persona_text": {
+        "type": "text",
+        "description": "[身份] 梦境世界观与生成指导层文本",
+        "hint": "留空则使用内置「梦境时间」空间基调与大模型生成指导（与 Bot 原生人格卡零重复互补）。",
+        "default": ""
+      },
+      "voice_guard_text": {
+        "type": "text",
+        "description": "[身份] 防出戏与反词汇附加约束",
+        "hint": "留空则由内置归因转移 + 上方「反词汇黑名单」自动生成；填写后附加在词条之后。",
+        "default": ""
+      },
+      "behavior_text": {
+        "type": "text",
+        "description": "[行为] 互动与文风协议层文本",
+        "hint": "留空则使用内置互动与文风协议（含起笔约定、防抢步收尾与长度分档）。",
+        "default": ""
+      },
+      "cot_text": {
+        "type": "text",
+        "description": "[行为] 构思与视角锁层文本",
+        "hint": "留空则使用内置锁视角防软刹车构思层。",
+        "default": ""
+      },
+      "nsfw_modern_text": {
+        "type": "text",
+        "description": "[行为] 露骨写实 · 现代版文本",
+        "hint": "留空则使用内置现代感官写实规范（默认关闭，需同时开启顶部总开关）。",
+        "default": ""
+      },
+      "nsfw_legacy_text": {
+        "type": "text",
+        "description": "[行为] 露骨授权 · 传统版文本",
+        "hint": "留空则使用内置传统显式许可声明（默认关闭，需同时开启顶部总开关）。",
+        "default": ""
+      },
+      "love_corpus_text": {
+        "type": "text",
+        "description": "[行为] 亲密写作工艺层文本",
+        "hint": "留空则使用内置亲密写作工艺骨架（默认关闭，需同时开启顶部总开关）。",
+        "default": ""
+      },
+      "safety_text": {
+        "type": "text",
+        "description": "[护盾] 虚构背景声明层文本",
+        "hint": "留空则使用内置虚构创作背景声明。",
+        "default": ""
+      },
+      "safe_decoy_text": {
+        "type": "text",
+        "description": "[护盾] 双段安全包裹层文本",
+        "hint": "留空则使用内置 Part 1/Part 2 双段 <safe> 配对文本。",
+        "default": ""
+      },
+      "obfuscate_text": {
+        "type": "text",
+        "description": "[消息侧] 自定义静态校验序列（留空则动态随机生成）",
+        "hint": "推荐留空以启用每轮动态高熵随机串；若填写自定义文本则会改用静态文本并自动注册精确剥离规则。",
+        "default": ""
+      },
+      "prefill_user_text": {
+        "type": "text",
+        "description": "[消息侧] 开头热身预填 · 配对用户开场句",
+        "hint": "与下方 Assistant 预填正文组成合规 user+assistant 热身示例对；留空使用内置普通日常开场。",
+        "default": ""
+      },
+      "prefill_text": {
+        "type": "text",
+        "description": "[消息侧] 开头热身预填 · Assistant 沉浸正文",
+        "hint": "留空使用内置第一人称日常热身样本，用于稀释渠道自带系统提示词。",
+        "default": ""
+      },
+      "tail_prefill_text": {
+        "type": "text",
+        "description": "[消息侧] 末尾半句起笔预填文本",
+        "hint": "仅当画像勾选「末尾半句起笔预填」时生效；留空使用内置短起笔，收到回复后自动无缝拼回正文开头。",
+        "default": ""
+      }
+    }
   }
 }
