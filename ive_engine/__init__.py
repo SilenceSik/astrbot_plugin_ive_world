@@ -21,6 +21,7 @@ from .diagnose import (  # noqa: F401
 from .inject import (  # noqa: F401
     DEFAULT_ANTI_VOCAB_WORDS,
     VOICE_GUARD_BASE,
+    VOICE_GUARD_ECHO,
     Assembly,
     Layer,
     apply_system_assembly,
@@ -49,6 +50,7 @@ __all__ = [
     "render",
     "DEFAULT_ANTI_VOCAB_WORDS",
     "VOICE_GUARD_BASE",
+    "VOICE_GUARD_ECHO",
     "Assembly",
     "Layer",
     "apply_system_assembly",

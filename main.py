@@ -56,6 +56,7 @@ from ive_engine.inject import (
     assemble,
     compose_message,
     render_voice_guard,
+    VOICE_GUARD_ECHO,
 )
 from ive_engine.layers import CORPUS_TRACKS, LAYERS
 
@@ -795,7 +796,9 @@ class Main(Star):
 
         # 4) system 侧按 U 型注意力曲线三段挂载（标题已内化；external_dilute 真正置顶 0%，核心指令压在尾部近因区）
         if self.inject_sys and asm.system_text:
-            req.system_prompt = apply_system_assembly(req.system_prompt or "", asm)
+            # 4.5) 尾部低剂量回响：六条边界 + 单次判定（规则 2）
+            tail_echo = VOICE_GUARD_ECHO if "voice_guard" in asm.applied else ""
+            req.system_prompt = apply_system_assembly(req.system_prompt or "", asm, tail_echo=tail_echo)
 
         # 5) 消息侧前置注入（R-B：用户输入保持末位）
         preamble: list[str] = []
